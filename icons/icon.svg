@@ -1,0 +1,22 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="fg-bg" x1="16" y1="10" x2="112" y2="118" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#151A31"/>
+      <stop offset="1" stop-color="#26144D"/>
+    </linearGradient>
+    <linearGradient id="fg-accent" x1="30" y1="20" x2="99" y2="105" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F9B94A"/>
+      <stop offset="0.55" stop-color="#A45EFF"/>
+      <stop offset="1" stop-color="#5DE0FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#fg-bg)"/>
+  <rect x="14" y="14" width="100" height="100" rx="24" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+  <path d="M38 37C38 31.4772 42.4772 27 48 27H69C81.7025 27 92 37.2975 92 50C92 62.7025 81.7025 73 69 73H60V82C60 91.9411 51.9411 100 42 100H39.5C38.6716 100 38 99.3284 38 98.5V37Z" fill="#F6E8FF" fill-opacity="0.1"/>
+  <path d="M45 37.5C45 35.0147 47.0147 33 49.5 33H69C78.3888 33 86 40.6112 86 50C86 59.3888 78.3888 67 69 67H53C50.7909 67 49 68.7909 49 71V84.5C49 86.9853 46.9853 89 44.5 89C42.0147 89 40 86.9853 40 84.5V37.5H45Z" fill="url(#fg-accent)"/>
+  <path d="M58 46H73" stroke="#FFF9EC" stroke-width="8" stroke-linecap="round"/>
+  <path d="M58 57H69" stroke="#FFF9EC" stroke-width="8" stroke-linecap="round" opacity="0.92"/>
+  <path d="M58 89C72.3594 89 84 77.3594 84 63" stroke="#F9B94A" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="89" cy="40" r="6" fill="#5DE0FF" fill-opacity="0.9"/>
+  <circle cx="98" cy="55" r="3.5" fill="#F9B94A" fill-opacity="0.9"/>
+</svg>

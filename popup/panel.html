@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Feed Genie</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #0d1020;
+        --panel: rgba(17, 24, 39, 0.88);
+        --panel-2: rgba(30, 41, 59, 0.86);
+        --border: rgba(148, 163, 184, 0.18);
+        --text: #eef2ff;
+        --muted: #a7b0c5;
+        --accent: #8b5cf6;
+        --accent-2: #f59e0b;
+        --danger: #ef4444;
+        --success: #22c55e;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-width: 320px;
+        background:
+          radial-gradient(circle at top right, rgba(139, 92, 246, 0.22), transparent 30%),
+          radial-gradient(circle at bottom left, rgba(245, 158, 11, 0.18), transparent 28%),
+          var(--bg);
+        color: var(--text);
+        font: 13px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      main {
+        display: grid;
+        gap: 14px;
+        padding: 16px;
+      }
+      section {
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        background: var(--panel);
+        padding: 14px;
+        backdrop-filter: blur(18px);
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.22);
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 18px;
+      }
+      h2 {
+        margin: 0;
+        font-size: 14px;
+      }
+      .muted { color: var(--muted); }
+      .row { display: flex; gap: 10px; align-items: center; }
+      .between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .stack { display: grid; gap: 10px; }
+      select, textarea, button {
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        font: inherit;
+      }
+      select, textarea {
+        background: rgba(15, 23, 42, 0.9);
+        color: var(--text);
+        padding: 10px 12px;
+      }
+      textarea {
+        min-height: 92px;
+        resize: vertical;
+      }
+      button {
+        appearance: none;
+        cursor: pointer;
+        padding: 10px 12px;
+        background: linear-gradient(135deg, var(--accent), #a855f7);
+        color: #fff;
+        font-weight: 700;
+      }
+      button.secondary {
+        background: rgba(255,255,255,0.08);
+      }
+      button.ghost {
+        background: rgba(139, 92, 246, 0.14);
+        color: #e9ddff;
+      }
+      button.danger {
+        background: rgba(239, 68, 68, 0.14);
+        color: #ffdada;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        background: rgba(255,255,255,0.08);
+        color: var(--text);
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .badge.success { background: rgba(34, 197, 94, 0.14); color: #b8f7c9; }
+      .badge.warn { background: rgba(245, 158, 11, 0.14); color: #ffe0a2; }
+      .badge.hide { background: rgba(139, 92, 246, 0.14); color: #e9ddff; }
+      .badge.dim { background: rgba(56, 189, 248, 0.14); color: #cbeeff; }
+      .badge.label { background: rgba(239, 68, 68, 0.14); color: #ffdada; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        padding: 5px 8px;
+        border-radius: 999px;
+        background: rgba(255,255,255,0.08);
+        color: var(--text);
+        font-size: 11px;
+      }
+      .progress {
+        height: 8px;
+        border-radius: 999px;
+        background: rgba(255,255,255,0.08);
+        overflow: hidden;
+      }
+      .progress > div {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, var(--accent-2), var(--accent));
+      }
+      .selector-box {
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        overflow-wrap: anywhere;
+      }
+      .rules { display: grid; gap: 10px; }
+      .rule-card {
+        display: grid;
+        gap: 8px;
+        padding: 12px;
+        border-radius: 14px;
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+      }
+      .rule-actions { display: flex; gap: 8px; }
+      .rule-actions button { width: auto; padding: 8px 10px; }
+      .empty {
+        padding: 16px;
+        border: 1px dashed var(--border);
+        border-radius: 14px;
+        color: var(--muted);
+        text-align: center;
+      }
+      .picker-live {
+        animation: pulse 1.4s ease-in-out infinite;
+        box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.65), 0 0 0 8px rgba(245, 158, 11, 0.06);
+      }
+      @keyframes pulse {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-1px); }
+      }
+      .hidden { display: none !important; }
+      label.toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="stack">
+        <div>
+          <h1>Feed Genie</h1>
+          <div class="muted">Natural language filtering with a local model and live DOM filtering.</div>
+        </div>
+        <div class="between">
+          <span id="statusBadge" class="badge warn">Model not loaded</span>
+          <span id="hostBadge" class="badge">No active site</span>
+        </div>
+      </section>
+
+      <section class="stack">
+        <div class="between">
+          <h2>Model</h2>
+          <span id="modelSize" class="muted"></span>
+        </div>
+        <select id="modelSelect"></select>
+        <button id="loadModelBtn">Load</button>
+        <div class="progress"><div id="progressBar"></div></div>
+        <div id="progressText" class="muted">Model idle.</div>
+      </section>
+
+      <section class="stack">
+        <div class="between">
+          <h2>Site Setup</h2>
+          <button id="pickElementBtn" class="ghost">Pick Element</button>
+        </div>
+        <div id="siteWarning" class="badge warn">No element configured for this site</div>
+        <div class="selector-box">
+          <div><strong>Card selector</strong></div>
+          <div id="cardSelectorText" class="muted">Not configured</div>
+        </div>
+        <div class="selector-box">
+          <div><strong>Text selector</strong></div>
+          <div id="textSelectorText" class="muted">Using full card text</div>
+        </div>
+      </section>
+
+      <section class="stack">
+        <div class="between">
+          <h2>Rule Builder</h2>
+          <span class="muted">Ctrl+Enter to extract</span>
+        </div>
+        <textarea id="ruleInput" placeholder="hide posts about cryptocurrency and NFTs"></textarea>
+        <div class="row">
+          <button id="extractBtn">Extract Keywords</button>
+          <button id="saveRuleBtn" class="secondary" disabled>Save Rule</button>
+        </div>
+        <div id="previewEmpty" class="empty">No parsed rule yet.</div>
+        <div id="previewBox" class="stack hidden">
+          <div class="row">
+            <span id="previewAction" class="badge hide">hide</span>
+            <span id="previewLabel" class="muted"></span>
+          </div>
+          <div id="previewKeywords" class="chips"></div>
+        </div>
+      </section>
+
+      <section class="stack">
+        <div class="between">
+          <h2>Rules</h2>
+          <label class="toggle"><input id="continuousToggle" type="checkbox"> Continuous</label>
+        </div>
+        <div id="rulesList" class="rules"></div>
+      </section>
+    </main>
+
+    <script src="../shared/messages.js"></script>
+    <script src="panel.js"></script>
+  </body>
+  </html>

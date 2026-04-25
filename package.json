@@ -1,0 +1,26 @@
+{
+  "name": "feed-genie",
+  "version": "2.0.0",
+  "description": "Chrome extension that filters feeds using natural-language rules and local keyword matching.",
+  "private": true,
+  "scripts": {
+    "check": "node --check background/service_worker.js && node --check content/filter.js && node --check content/picker.js && node --check popup/panel.js && node --check offscreen/offscreen.js && node -e \"JSON.parse(require('fs').readFileSync('manifest.json','utf8')); console.log('manifest ok')\"",
+    "package": "node scripts/package-extension.js"
+  },
+  "keywords": [
+    "chrome-extension",
+    "feed-filter",
+    "llm",
+    "webgpu"
+  ],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "@huggingface/transformers": "4.2.0",
+    "onnxruntime-web": "1.26.0-dev.20260416-b7804b056c"
+  },
+  "devDependencies": {
+    "adm-zip": "^0.5.16"
+  }
+}
