@@ -169,7 +169,11 @@
   async function handleLoadModel() {
     state.progressPercent = 1;
     state.progressText = 'Requesting model load...';
+    state.modelReady = false;
+    state.modelKey = null;
     renderProgress();
+    renderHeader();
+    renderControls();
 
     const modelKey = els.modelSelect.value;
     state.lastModel = modelKey;
@@ -210,7 +214,13 @@
   async function handleStartPicker() {
     state.pickerActive = true;
     renderSiteConfig();
-    await chrome.runtime.sendMessage({ type: MSG.PICKER_START });
+    try {
+      await chrome.runtime.sendMessage({ type: MSG.PICKER_START });
+    } catch (error) {
+      state.pickerActive = false;
+      renderSiteConfig();
+      log('Picker start failed', error);
+    }
   }
 
   async function handleRuleAction(target) {
@@ -264,7 +274,12 @@
         case MSG.PROGRESS:
           state.progressPercent = typeof message.percent === 'number' ? message.percent : state.progressPercent;
           state.progressText = message.text || state.progressText;
+          if (state.progressPercent < 100) {
+            state.modelReady = false;
+          }
           renderProgress();
+          renderHeader();
+          renderControls();
           break;
 
         case MSG.MODEL_READY:

@@ -583,13 +583,15 @@
     log('Picker started');
   }
 
-  chrome.runtime.onMessage.addListener((message) => {
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!message || !message.type) {
       return false;
     }
 
     if (message.type === MSG.PICKER_START) {
       startPicker();
+      sendResponse({ ok: true, started: true });
+      return true;
     }
 
     if (message.type === MSG.SITE_CONFIG_UPDATED && state.active) {

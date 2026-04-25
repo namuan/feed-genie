@@ -4,9 +4,14 @@ const Shared = globalThis.FeedGenieShared;
 const { DEFAULT_CONTINUOUS, MODEL_CONFIGS, MSG, STORAGE_KEYS, getSiteConfigKey, normalizeHostname } = Shared;
 
 const LOG_PREFIX = '[FeedGenie:bg]';
+const OFFSCREEN_URL = 'offscreen/offscreen.html';
 
 let creatingOffscreenPromise = null;
 let cachedModelStatus = { ready: false, modelKey: null };
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 function log(...args) {
   console.log(LOG_PREFIX, ...args);
@@ -43,18 +48,33 @@ async function ensureOffscreenDocument() {
   }
 
   creatingOffscreenPromise = (async () => {
+    const offscreenUrl = chrome.runtime.getURL(OFFSCREEN_URL);
+
     try {
-      if (chrome.offscreen && typeof chrome.offscreen.hasDocument === 'function') {
+      if (chrome.runtime && typeof chrome.runtime.getContexts === 'function') {
+        const contexts = await chrome.runtime.getContexts({
+          contextTypes: ['OFFSCREEN_DOCUMENT'],
+          documentUrls: [offscreenUrl]
+        });
+
+        if (Array.isArray(contexts) && contexts.length > 0) {
+          return;
+        }
+      } else if (chrome.offscreen && typeof chrome.offscreen.hasDocument === 'function') {
         const hasDocument = await chrome.offscreen.hasDocument();
         if (hasDocument) {
           return;
         }
       }
 
+      const reason = chrome.offscreen && chrome.offscreen.Reason && chrome.offscreen.Reason.WORKERS
+        ? chrome.offscreen.Reason.WORKERS
+        : 'WORKERS';
+
       await chrome.offscreen.createDocument({
-        url: 'offscreen/offscreen.html',
-        reasons: ['DOM_PARSER'],
-        justification: 'Load and keep the local language model warm for rule parsing.'
+        url: OFFSCREEN_URL,
+        reasons: [reason],
+        justification: 'Run Feed Genie model inference via WebGPU in a persistent offscreen document.'
       });
     } catch (createError) {
       if (!String(createError).includes('single offscreen document')) {
@@ -92,6 +112,43 @@ async function safeSendToTab(tabId, message) {
       warn('Tab relay failed', tabId, sendError);
     }
     return null;
+  }
+}
+
+function isScriptableTabUrl(url) {
+  if (!url) {
+    return false;
+  }
+
+  return /^(https?:|file:)/i.test(url);
+}
+
+async function ensureTabContentScripts(tab) {
+  if (!tab || !tab.id) {
+    throw new Error('No tab available to initialize content scripts.');
+  }
+
+  const existingState = await safeSendToTab(tab.id, { type: MSG.PING });
+  if (existingState && existingState.ok) {
+    return;
+  }
+
+  if (!isScriptableTabUrl(tab.url)) {
+    throw new Error('Picker is only available on regular web pages.');
+  }
+
+  await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    files: [
+      'shared/messages.js',
+      'content/picker.js',
+      'content/filter.js'
+    ]
+  });
+
+  const injectedState = await safeSendToTab(tab.id, { type: MSG.PING });
+  if (!injectedState || !injectedState.ok) {
+    throw new Error('Failed to initialize Feed Genie content scripts in the active tab.');
   }
 }
 
@@ -145,7 +202,16 @@ async function getActiveContext() {
 
 async function getModelStatus() {
   try {
-    if (chrome.offscreen && typeof chrome.offscreen.hasDocument === 'function') {
+    if (chrome.runtime && typeof chrome.runtime.getContexts === 'function') {
+      const contexts = await chrome.runtime.getContexts({
+        contextTypes: ['OFFSCREEN_DOCUMENT'],
+        documentUrls: [chrome.runtime.getURL(OFFSCREEN_URL)]
+      });
+
+      if (!Array.isArray(contexts) || contexts.length === 0) {
+        return cachedModelStatus;
+      }
+    } else if (chrome.offscreen && typeof chrome.offscreen.hasDocument === 'function') {
       const hasDocument = await chrome.offscreen.hasDocument();
       if (!hasDocument) {
         return cachedModelStatus;
@@ -162,6 +228,25 @@ async function getModelStatus() {
   }
 
   return cachedModelStatus;
+}
+
+async function sendToOffscreen(message, options) {
+  const attempts = options && typeof options.attempts === 'number' ? options.attempts : 1;
+  const delayMs = options && typeof options.delayMs === 'number' ? options.delayMs : 150;
+  let lastError = null;
+
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await chrome.runtime.sendMessage({ ...message, target: 'offscreen' });
+    } catch (sendError) {
+      lastError = sendError;
+      if (attempt < attempts - 1) {
+        await sleep(delayMs);
+      }
+    }
+  }
+
+  throw lastError;
 }
 
 async function getPanelState() {
@@ -185,12 +270,21 @@ async function loadModel(modelKey) {
   const selectedModelKey = MODEL_CONFIGS[modelKey] ? modelKey : Object.keys(MODEL_CONFIGS)[0];
   await ensureOffscreenDocument();
   await chrome.storage.local.set({ [STORAGE_KEYS.LAST_MODEL]: selectedModelKey });
-  return chrome.runtime.sendMessage({ type: MSG.OFFSCREEN_LOAD, modelKey: selectedModelKey, target: 'offscreen' });
+  cachedModelStatus = { ready: false, modelKey: selectedModelKey };
+  await emitRuntimeMessage({ type: MSG.PROGRESS, text: 'Starting model host...', percent: 1 });
+
+  sendToOffscreen({ type: MSG.OFFSCREEN_LOAD, modelKey: selectedModelKey }, { attempts: 10, delayMs: 200 })
+    .catch((loadError) => {
+      error('Failed to start offscreen model load', loadError);
+      emitRuntimeMessage({ type: MSG.PROGRESS, text: 'Failed to contact offscreen model host.', percent: 0 }).catch(() => {});
+    });
+
+  return { ok: true, started: true, modelKey: selectedModelKey };
 }
 
 async function parseRule(text) {
   await ensureOffscreenDocument();
-  return chrome.runtime.sendMessage({ type: MSG.OFFSCREEN_PARSE, text, target: 'offscreen' });
+  return sendToOffscreen({ type: MSG.OFFSCREEN_PARSE, text }, { attempts: 10, delayMs: 200 });
 }
 
 async function saveRule(rule) {
@@ -235,7 +329,12 @@ async function startPicker() {
     throw new Error('No active tab available for picker.');
   }
 
-  await safeSendToTab(activeTab.id, { type: MSG.PICKER_START });
+  await ensureTabContentScripts(activeTab);
+  const response = await safeSendToTab(activeTab.id, { type: MSG.PICKER_START });
+  if (!response || response.ok !== true) {
+    throw new Error('Picker did not start in the active tab.');
+  }
+
   return { ok: true, tabId: activeTab.id };
 }
 
@@ -291,10 +390,12 @@ async function notifyActiveContextChanged() {
 chrome.runtime.onInstalled.addListener(() => {
   initializeDefaults().catch((installError) => error('Failed to initialize defaults', installError));
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+  ensureOffscreenDocument().catch((offscreenError) => warn('Failed to create offscreen document on install', offscreenError));
 });
 
 chrome.runtime.onStartup.addListener(() => {
   initializeDefaults().catch((startupError) => error('Startup init failed', startupError));
+  ensureOffscreenDocument().catch((offscreenError) => warn('Failed to create offscreen document on startup', offscreenError));
 });
 
 chrome.action.onClicked.addListener((tab) => {
@@ -374,6 +475,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       case MSG.PROGRESS:
       case MSG.MODEL_READY:
+      case MSG.OFFSCREEN_READY:
+        if (message.type === MSG.OFFSCREEN_READY) {
+          sendResponse({ ok: true });
+          return;
+        }
         if (message.type === MSG.MODEL_READY) {
           cachedModelStatus = { ready: true, modelKey: message.modelKey || null };
         }

@@ -5,7 +5,9 @@
   "private": true,
   "scripts": {
     "check": "node --check background/service_worker.js && node --check content/filter.js && node --check content/picker.js && node --check popup/panel.js && node --check offscreen/offscreen.js && node -e \"JSON.parse(require('fs').readFileSync('manifest.json','utf8')); console.log('manifest ok')\"",
-    "package": "node scripts/package-extension.js"
+    "sync:ort": "node scripts/sync-ort.js",
+    "package": "node scripts/package-extension.js",
+    "package:unzip": "node scripts/package-and-unzip.js"
   },
   "keywords": [
     "chrome-extension",

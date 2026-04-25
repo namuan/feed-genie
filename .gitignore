@@ -24,3 +24,6 @@ Thumbs.db
 # Packed extension
 *.zip
 *.crx
+
+# Generated runtime assets
+ort/

@@ -43,10 +43,11 @@ npm install
 ## Load the Extension
 
 1. Run `npm install`.
-2. Open `chrome://extensions`.
-3. Enable Developer mode.
-4. Click Load unpacked.
-5. Select this repository root.
+2. Run `npm run sync:ort`.
+3. Open `chrome://extensions`.
+4. Enable Developer mode.
+5. Click Load unpacked.
+6. Select this repository root.
 
 ## Basic Usage
 
@@ -71,10 +72,28 @@ npm run check
 npm run package
 ```
 
-This creates a zip in `dist/` containing the extension files needed for distribution or manual inspection.
+This is the single packaging command. It validates required dependencies, regenerates `ort/` from `node_modules/onnxruntime-web/dist`, and creates a zip in `dist/` containing the extension and all required runtime files.
+
+The command starts by clearing `dist/` and prints the generated zip path to stdout so you can pipe it into follow-up commands.
+
+Example:
+
+```bash
+npm run package --silent | xargs -I {} unzip -o {} -d dist/unpacked
+```
+
+### Package and unzip
+
+```bash
+npm run package:unzip
+```
+
+This runs the package step and extracts the generated zip into `dist/unpacked`.
 
 ## Packaging Notes
 
+- The ONNX runtime files in `ort/` are generated assets copied from `node_modules/onnxruntime-web/dist`.
+- Run `npm run sync:ort` before loading the extension unpacked after a clean checkout.
 - The package script includes the extension source plus the runtime assets required by `@huggingface/transformers` and `onnxruntime-web`.
 - It does not include repository-only files like `.git`, the spec, or the README in the distributable archive.
 
