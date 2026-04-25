@@ -159,6 +159,10 @@
   }
 
   function ruleMatchesText(rule, text) {
+    if (rule && rule.matchAll) {
+      return true;
+    }
+
     const lowerText = String(text || '').toLowerCase();
     for (const keyword of Array.isArray(rule.keywords) ? rule.keywords : []) {
       const lowerKeyword = String(keyword || '').toLowerCase();

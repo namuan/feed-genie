@@ -1,6 +1,6 @@
 (function initOffscreen(global) {
   const Shared = global.FeedGenieShared;
-  const { MODEL_CONFIGS, MSG, buildFilterRule, createFallbackRule, sanitizeKeywords } = Shared;
+  const { MODEL_CONFIGS, MSG, buildFilterRule, createFallbackRule, isPickedElementRuleText, sanitizeKeywords } = Shared;
 
   const LOG_PREFIX = '[Tweet Genie Offscreen]';
   const GENERATION_OPTIONS = {
@@ -254,6 +254,10 @@
 
     if (!sourceText) {
       return { ok: false, error: 'Rule text is required.' };
+    }
+
+    if (isPickedElementRuleText(sourceText)) {
+      return { ok: true, rule: createFallbackRule(sourceText), fallback: false };
     }
 
     if (!model || !processor) {

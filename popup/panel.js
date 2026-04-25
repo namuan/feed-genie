@@ -98,7 +98,10 @@
     els.previewAction.className = `badge ${state.parsedRule.action}`;
     els.previewAction.textContent = state.parsedRule.action;
     els.previewLabel.textContent = state.parsedRule.label;
-    els.previewKeywords.innerHTML = (state.parsedRule.keywords || []).map((keyword) => `<span class="chip">${keyword}</span>`).join('');
+    const previewKeywords = state.parsedRule.matchAll
+      ? ['all picked elements']
+      : (state.parsedRule.keywords || []);
+    els.previewKeywords.innerHTML = previewKeywords.map((keyword) => `<span class="chip">${keyword}</span>`).join('');
     els.saveRuleBtn.disabled = false;
   }
 
@@ -113,6 +116,7 @@
       const card = document.createElement('div');
       card.className = 'rule-card';
       const count = state.ruleStats[rule.id] || 0;
+      const keywords = rule.matchAll ? ['all picked elements'] : (rule.keywords || []).slice(0, 8);
       card.innerHTML = `
         <div class="between">
           <div class="row">
@@ -122,7 +126,7 @@
           <span class="badge">${count} filtered</span>
         </div>
         <div class="muted">${rule.text}</div>
-        <div class="chips">${(rule.keywords || []).slice(0, 8).map((keyword) => `<span class="chip">${keyword}</span>`).join('')}</div>
+        <div class="chips">${keywords.map((keyword) => `<span class="chip">${keyword}</span>`).join('')}</div>
         <div class="rule-actions">
           <button class="secondary" data-action="toggle" data-rule-id="${rule.id}">${rule.enabled ? 'Pause' : 'Resume'}</button>
           <button class="danger" data-action="delete" data-rule-id="${rule.id}">Delete</button>

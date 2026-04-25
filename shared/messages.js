@@ -58,6 +58,8 @@
     'content', 'items', 'item', 'card', 'cards'
   ]);
 
+  const PICKED_ELEMENT_RULE_RE = /\b(hide|remove|block|filter|dim|fade|mute|label|mark|warn)\b[\s\S]*\b(this|that|picked|selected|same)\b[\s\S]*\b(element|elements|item|items|card|cards|post|posts)\b/i;
+
   function normalizeHostname(hostname) {
     return String(hostname || '').replace(/^www\./i, '').toLowerCase();
   }
@@ -100,6 +102,10 @@
     return output;
   }
 
+  function isPickedElementRuleText(text) {
+    return PICKED_ELEMENT_RULE_RE.test(String(text || '').trim());
+  }
+
   function inferAction(text) {
     const lower = String(text || '').toLowerCase();
 
@@ -135,6 +141,16 @@
   }
 
   function createFallbackRule(text) {
+    if (isPickedElementRuleText(text)) {
+      return buildFilterRule({
+        text,
+        action: inferAction(text),
+        keywords: [],
+        label: 'Picked Elements',
+        matchAll: true
+      });
+    }
+
     const words = String(text || '')
       .toLowerCase()
       .split(/[^a-z0-9+#.-]+/i)
@@ -155,15 +171,17 @@
     const createdAt = Number(input && input.createdAt) || Date.now();
     const text = String((input && input.text) || '').trim();
     const action = ['hide', 'dim', 'label'].includes(input && input.action) ? input.action : inferAction(text);
-    const keywords = sanitizeKeywords(input && input.keywords);
+    const matchAll = Boolean(input && input.matchAll);
+    const keywords = matchAll ? [] : sanitizeKeywords(input && input.keywords);
     const label = String((input && input.label) || deriveLabel(text, keywords, action)).trim();
 
     return {
       id: String((input && input.id) || createdAt),
       text,
       action,
-      keywords: keywords.length ? keywords : createFallbackRule(text).keywords,
+      keywords: matchAll ? [] : (keywords.length ? keywords : createFallbackRule(text).keywords),
       label: label || titleCase(action),
+      matchAll,
       enabled: input && typeof input.enabled === 'boolean' ? input.enabled : true,
       createdAt
     };
@@ -184,6 +202,7 @@
     getRuleAttrName,
     getSiteConfigKey,
     inferAction,
+    isPickedElementRuleText,
     normalizeHostname,
     sanitizeKeywords,
     titleCase
