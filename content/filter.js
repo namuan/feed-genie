@@ -6,6 +6,9 @@
   const LOG_PREFIX = `[FeedGenie:filter@${hostname}]`;
   const TRACE_PREFIX = `[FeedGenie:filter:trace@${hostname}]`;
   const STYLE_ID = 'fg-filter-style';
+  const PREVIEW_CLASS = 'fg-selection-preview';
+  const PREVIEW_LIMIT = 12;
+  const PREVIEW_DURATION_MS = 6000;
 
   const state = {
     continuous: DEFAULT_CONTINUOUS,
@@ -13,6 +16,7 @@
     fullScanTimer: null,
     observer: null,
     mutationBatchCount: 0,
+    previewTimer: null,
     reportTimer: null,
     rules: [],
     siteConfig: null
@@ -100,8 +104,44 @@
         font: 11px/1.3 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         font-weight: 700;
       }
+      .${PREVIEW_CLASS} {
+        outline: 2px solid rgba(245, 158, 11, 0.95) !important;
+        outline-offset: 2px !important;
+        box-shadow: 0 0 0 9999px rgba(245, 158, 11, 0.04) inset;
+        transition: outline-color 180ms ease, box-shadow 180ms ease;
+      }
     `;
     document.documentElement.appendChild(style);
+  }
+
+  function clearSelectionPreview() {
+    if (state.previewTimer) {
+      clearTimeout(state.previewTimer);
+      state.previewTimer = null;
+    }
+
+    document.querySelectorAll(`.${PREVIEW_CLASS}`).forEach((node) => {
+      node.classList.remove(PREVIEW_CLASS);
+    });
+  }
+
+  function previewSelectedCards() {
+    clearSelectionPreview();
+
+    if (!state.siteConfig || !state.siteConfig.cardSelector) {
+      return;
+    }
+
+    ensureStyles();
+    const cards = getCards().slice(0, PREVIEW_LIMIT);
+    if (!cards.length) {
+      return;
+    }
+
+    cards.forEach((card) => card.classList.add(PREVIEW_CLASS));
+    state.previewTimer = setTimeout(() => {
+      clearSelectionPreview();
+    }, PREVIEW_DURATION_MS);
   }
 
   function enabledRules() {
@@ -420,6 +460,7 @@
 
   function applySiteConfig(siteConfig) {
     state.siteConfig = siteConfig || null;
+    previewSelectedCards();
     resetDomEffects();
     stopObserver();
 
@@ -482,14 +523,23 @@
         break;
 
       case MSG.PING:
-        sendResponse({
-          ok: true,
-          hostname,
-          ruleCount: state.rules.length,
-          continuous: state.continuous,
-          siteConfigured: Boolean(state.siteConfig && state.siteConfig.cardSelector)
-        });
-        return true;
+        {
+          const matchedCards = getCards().length;
+          const cardSelector = state.siteConfig && state.siteConfig.cardSelector ? state.siteConfig.cardSelector : null;
+          const textSelector = state.siteConfig && state.siteConfig.textSelector ? state.siteConfig.textSelector : null;
+
+          sendResponse({
+            ok: true,
+            hostname,
+            ruleCount: state.rules.length,
+            continuous: state.continuous,
+            siteConfigured: Boolean(cardSelector),
+            cardSelector,
+            textSelector,
+            matchedCards
+          });
+          return true;
+        }
 
       default:
         break;

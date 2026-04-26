@@ -30,12 +30,39 @@
   function cacheElements() {
     [
       'cardSelectorText', 'continuousToggle', 'extractBtn', 'hostBadge', 'loadModelBtn',
-      'modelSelect', 'modelSize', 'pickElementBtn', 'previewAction', 'previewBox',
+      'consoleSnippet', 'modelSelect', 'modelSize', 'pickElementBtn', 'previewAction', 'previewBox',
       'previewEmpty', 'previewKeywords', 'previewLabel', 'progressBar', 'progressText',
-      'ruleInput', 'rulesList', 'saveRuleBtn', 'siteWarning', 'statusBadge', 'textSelectorText'
+      'ruleInput', 'rulesList', 'saveRuleBtn', 'selectionHint', 'siteWarning', 'statusBadge', 'textSelectorText'
     ].forEach((id) => {
       els[id] = $(id);
     });
+  }
+
+  function escapeForSnippet(value) {
+    return JSON.stringify(String(value || ''));
+  }
+
+  function buildConsoleSnippet() {
+    const siteConfig = state.activeContext && state.activeContext.siteConfig;
+    if (!siteConfig || !siteConfig.cardSelector) {
+      return '// Pick an element to generate a console snippet.';
+    }
+
+    const cardSelector = escapeForSnippet(siteConfig.cardSelector);
+    const textSelector = siteConfig.textSelector ? escapeForSnippet(siteConfig.textSelector) : 'null';
+
+    return [
+      `const cardSelector = ${cardSelector};`,
+      `const textSelector = ${textSelector};`,
+      'const cards = Array.from(document.querySelectorAll(cardSelector));',
+      'console.log("Matched cards:", cards.length);',
+      'cards.slice(0, 12).forEach((card, index) => {',
+      '  card.style.outline = "2px solid #f59e0b";',
+      '  card.style.outlineOffset = "2px";',
+      '  const text = textSelector ? (card.querySelector(textSelector)?.innerText || "") : (card.innerText || "");',
+      '  console.log(index + 1, { card, text: text.slice(0, 160) });',
+      '});'
+    ].join('\n');
   }
 
   function renderModels() {
@@ -75,12 +102,26 @@
 
   function renderSiteConfig() {
     const siteConfig = state.activeContext && state.activeContext.siteConfig;
+    const contentState = state.activeContext && state.activeContext.contentState;
     const hasConfig = Boolean(siteConfig && siteConfig.cardSelector);
     els.siteWarning.classList.toggle('hidden', hasConfig);
     els.cardSelectorText.textContent = hasConfig ? siteConfig.cardSelector : 'Not configured';
     els.textSelectorText.textContent = hasConfig
       ? (siteConfig.textSelector || 'Using full card text')
       : 'Using full card text';
+
+    if (!hasConfig) {
+      els.selectionHint.classList.add('hidden');
+      els.selectionHint.textContent = '';
+    } else {
+      const matchedCards = contentState && typeof contentState.matchedCards === 'number' ? contentState.matchedCards : null;
+      const impactText = matchedCards === null
+        ? 'Actions will apply to the picked repeated element type on this page.'
+        : `Actions will apply to ${matchedCards} matching element${matchedCards === 1 ? '' : 's'} on this page.`;
+      const selectorText = contentState && contentState.cardSelector ? ` Selected pattern: ${contentState.cardSelector}.` : '';
+      els.selectionHint.textContent = `${impactText}${selectorText} Generic commands like "hide this card" affect all matching picked elements.`;
+      els.selectionHint.classList.remove('hidden');
+    }
 
     els.pickElementBtn.classList.toggle('picker-live', state.pickerActive);
   }
@@ -142,6 +183,7 @@
     els.extractBtn.disabled = !state.modelReady || !hasSiteConfig;
     els.ruleInput.disabled = !state.modelReady || !hasSiteConfig;
     els.pickElementBtn.disabled = !state.activeContext || !state.activeContext.hostname;
+    els.consoleSnippet.textContent = buildConsoleSnippet();
   }
 
   function renderAll() {

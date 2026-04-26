@@ -134,6 +134,24 @@
         border: 1px solid var(--border);
         overflow-wrap: anywhere;
       }
+      pre.code-box {
+        margin: 0;
+        padding: 12px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: #0b1120;
+        color: #dbeafe;
+        font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        overflow: auto;
+        white-space: pre-wrap;
+      }
+      .hint-box {
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(139, 92, 246, 0.24);
+        background: rgba(139, 92, 246, 0.1);
+        color: #e9ddff;
+      }
       .rules { display: grid; gap: 10px; }
       .rule-card {
         display: grid;
@@ -207,6 +225,7 @@
           <div><strong>Text selector</strong></div>
           <div id="textSelectorText" class="muted">Using full card text</div>
         </div>
+        <div id="selectionHint" class="hint-box hidden"></div>
       </section>
 
       <section class="stack">
@@ -235,6 +254,14 @@
           <label class="toggle"><input id="continuousToggle" type="checkbox"> Continuous</label>
         </div>
         <div id="rulesList" class="rules"></div>
+      </section>
+
+      <section class="stack">
+        <div class="between">
+          <h2>Console Snippet</h2>
+          <span class="muted">Run in page DevTools</span>
+        </div>
+        <pre id="consoleSnippet" class="code-box">// Pick an element to generate a console snippet.</pre>
       </section>
     </main>
 

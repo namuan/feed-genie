@@ -198,7 +198,16 @@
     return element.tagName.toLowerCase() + classes.map((name) => '.' + escapeValue(name)).join('');
   }
 
-  function scoreSelectorCandidate(selector, baseScore, reason) {
+  function getRectArea(element) {
+    if (!(element instanceof Element)) {
+      return 0;
+    }
+
+    const rect = element.getBoundingClientRect();
+    return Math.max(1, rect.width * rect.height);
+  }
+
+  function scoreSelectorCandidate(selector, baseScore, reason, hoveredElement, sourceElement, depthFromHover) {
     const matchCount = selectorMatchCount(selector);
     if (matchCount < 1 || matchCount > 500) {
       return null;
@@ -209,42 +218,62 @@
       score -= 30;
     }
 
-    return { selector, score, matchCount, reason };
+    const primaryMatch = document.querySelector(selector);
+    const hoveredArea = getRectArea(hoveredElement);
+    const matchArea = getRectArea(primaryMatch || sourceElement || hoveredElement);
+    const areaRatio = hoveredArea > 0 ? matchArea / hoveredArea : 1;
+
+    if (areaRatio > 1.4) {
+      score -= Math.min(45, Math.round((areaRatio - 1.4) * 12));
+    }
+
+    if (depthFromHover > 0) {
+      score -= depthFromHover * 4;
+    }
+
+    return {
+      selector,
+      score,
+      matchCount,
+      reason,
+      areaRatio,
+      depthFromHover
+    };
   }
 
-  function buildCandidatesForElement(element) {
+  function buildCandidatesForElement(element, hoveredElement, depthFromHover) {
     const candidates = [];
     const dataTestId = element.getAttribute('data-testid');
     if (dataTestId) {
-      candidates.push(scoreSelectorCandidate(`[data-testid="${escapeValue(dataTestId)}"]`, 100, 'data-testid attribute'));
+      candidates.push(scoreSelectorCandidate(`[data-testid="${escapeValue(dataTestId)}"]`, 100, 'data-testid attribute', hoveredElement, element, depthFromHover));
     }
 
     const role = element.getAttribute('role');
     if (role && ['article', 'listitem', 'feed', 'main', 'region'].includes(role)) {
-      candidates.push(scoreSelectorCandidate(`${element.tagName.toLowerCase()}[role="${escapeValue(role)}"]`, 90, 'semantic role attribute'));
+      candidates.push(scoreSelectorCandidate(`${element.tagName.toLowerCase()}[role="${escapeValue(role)}"]`, 90, 'semantic role attribute', hoveredElement, element, depthFromHover));
     }
 
     const itemtype = element.getAttribute('itemtype');
     if (itemtype) {
-      candidates.push(scoreSelectorCandidate(`${element.tagName.toLowerCase()}[itemtype="${escapeValue(itemtype)}"]`, 85, 'schema itemtype attribute'));
+      candidates.push(scoreSelectorCandidate(`${element.tagName.toLowerCase()}[itemtype="${escapeValue(itemtype)}"]`, 85, 'schema itemtype attribute', hoveredElement, element, depthFromHover));
     }
 
     const ariaLabel = element.getAttribute('aria-label');
     if (ariaLabel && ariaLabel.length <= 40 && !/\d{3,}/.test(ariaLabel)) {
-      candidates.push(scoreSelectorCandidate(`${element.tagName.toLowerCase()}[aria-label="${escapeValue(ariaLabel)}"]`, 75, 'aria-label attribute'));
+      candidates.push(scoreSelectorCandidate(`${element.tagName.toLowerCase()}[aria-label="${escapeValue(ariaLabel)}"]`, 75, 'aria-label attribute', hoveredElement, element, depthFromHover));
     }
 
     const id = element.getAttribute('id');
     if (id && !/\d{4,}/.test(id) && !/^[a-f0-9]{8,}$/i.test(id)) {
-      candidates.push(scoreSelectorCandidate(`#${escapeValue(id)}`, 70, 'stable id attribute'));
+      candidates.push(scoreSelectorCandidate(`#${escapeValue(id)}`, 70, 'stable id attribute', hoveredElement, element, depthFromHover));
     }
 
     const classSelector = buildClassSelector(element);
     if (classSelector) {
-      candidates.push(scoreSelectorCandidate(classSelector, 50, 'tag and stable classes'));
+      candidates.push(scoreSelectorCandidate(classSelector, 50, 'tag and stable classes', hoveredElement, element, depthFromHover));
     }
 
-    candidates.push(scoreSelectorCandidate(element.tagName.toLowerCase(), 10, 'tag fallback'));
+    candidates.push(scoreSelectorCandidate(element.tagName.toLowerCase(), 10, 'tag fallback', hoveredElement, element, depthFromHover));
 
     return candidates.filter(Boolean);
   }
@@ -255,7 +284,7 @@
     let depth = 0;
 
     while (cursor && cursor !== document.body && depth < MAX_ANCESTORS) {
-      for (const candidate of buildCandidatesForElement(cursor)) {
+      for (const candidate of buildCandidatesForElement(cursor, element, depth)) {
         const previous = unique.get(candidate.selector);
         if (!previous || previous.score < candidate.score) {
           unique.set(candidate.selector, candidate);
@@ -271,6 +300,12 @@
       }
       if (left.matchCount !== right.matchCount) {
         return left.matchCount - right.matchCount;
+      }
+      if (left.areaRatio !== right.areaRatio) {
+        return left.areaRatio - right.areaRatio;
+      }
+      if (left.depthFromHover !== right.depthFromHover) {
+        return left.depthFromHover - right.depthFromHover;
       }
       return elementDepth(document.querySelector(left.selector) || document.body) - elementDepth(document.querySelector(right.selector) || document.body);
     });
